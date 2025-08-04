@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 from plotly.utils import PlotlyJSONEncoder
 import json
+import logging
 
 class OutlierAnalyzer:
     def __init__(self):
@@ -28,16 +29,26 @@ class OutlierAnalyzer:
             'analysis_info': {}
         }
         
-        # Convert selected columns to numeric where possible
+        # Convert selected columns to numeric, handling different decimal separators
         numeric_columns = []
         for col in selected_columns:
             if col in df.columns:
                 try:
-                    # Try to convert to numeric
+                    # First, try to convert strings with comma decimal separator to dot
+                    df[col] = df[col].astype(str).str.replace(',', '.', regex=False)
+                    # Remove any non-numeric characters except dots and minus signs
+                    df[col] = df[col].str.replace(r'[^\d\.\-]', '', regex=True)
+                    # Convert to numeric
                     df[col] = pd.to_numeric(df[col], errors='coerce')
-                    if not df[col].isna().all():  # If not all values are NaN after conversion
+                    
+                    # Check if we have any valid numeric values
+                    if not df[col].isna().all() and df[col].notna().sum() > 0:
                         numeric_columns.append(col)
-                except Exception:
+                        logging.debug(f"Successfully converted column '{col}' to numeric. Valid values: {df[col].notna().sum()}")
+                    else:
+                        logging.warning(f"Column '{col}' has no valid numeric values after conversion")
+                except Exception as e:
+                    logging.warning(f"Failed to convert column '{col}' to numeric: {str(e)}")
                     continue
         
         if not numeric_columns:
