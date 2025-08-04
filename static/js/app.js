@@ -587,6 +587,31 @@ class SoilOutApp {
             });
         }
         
+        // Display PCA Biplot
+        if (plots.biplot) {
+            const section = document.createElement('div');
+            section.innerHTML = `
+                <h4>Biplot PCA - Análisis Multivariado</h4>
+                <p class="biplot-description">${plots.biplot.description}</p>
+            `;
+            
+            const plotDiv = document.createElement('div');
+            plotDiv.className = 'plot-container biplot-container';
+            plotDiv.innerHTML = `<h5>${plots.biplot.title}</h5>`;
+            
+            const chartDiv = document.createElement('div');
+            chartDiv.id = plots.biplot.id;
+            chartDiv.style.width = '100%';
+            chartDiv.style.height = '600px';
+            
+            plotDiv.appendChild(chartDiv);
+            section.appendChild(plotDiv);
+            container.appendChild(section);
+            
+            // Create biplot after DOM element is added
+            Plotly.newPlot(plots.biplot.id, plots.biplot.data.data, plots.biplot.data.layout);
+        }
+        
         document.getElementById('visualizationsSection').style.display = 'block';
     }
     

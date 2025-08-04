@@ -409,6 +409,33 @@ body {
     }
 }
 
+/* Biplot specific styles */
+.biplot-container {
+    margin: 1.5rem 0;
+    padding: 1rem;
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.biplot-description {
+    background-color: #e8f4fd;
+    border: 1px solid #b8e0f5;
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin: 0.5rem 0 1rem 0;
+    font-size: 0.9rem;
+    color: #0c5460;
+    line-height: 1.4;
+}
+
+.biplot-container h5 {
+    color: var(--primary-color);
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--primary-color);
+    padding-bottom: 0.5rem;
+}
+
 /* Utility classes */
 .text-center { text-align: center; }
 .text-muted { color: var(--text-muted); }

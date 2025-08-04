@@ -352,4 +352,144 @@ class OutlierAnalyzer:
             
             plots['scatterplots'] = scatter_plots
         
+        # 4. PCA Biplot (if multiple variables and multivariate outliers exist)
+        if len(numeric_columns) >= 2 and 'multivariate_outlier' in df.columns:
+            try:
+                biplot_data = self._generate_biplot(df_clean, numeric_columns, df)
+                if biplot_data:
+                    plots['biplot'] = biplot_data
+            except Exception as e:
+                logging.warning(f"Failed to generate biplot: {str(e)}")
+        
         return plots
+    
+    def _generate_biplot(self, df_clean, numeric_columns, df_full):
+        """
+        Generate PCA biplot showing multivariate outliers.
+        
+        A biplot displays both the observations (scores) and variables (loadings)
+        in the same plot, allowing visualization of multivariate relationships
+        and identification of outliers in principal component space.
+        """
+        try:
+            # Standardize the data
+            scaler = StandardScaler()
+            scaled_data = scaler.fit_transform(df_clean[numeric_columns])
+            
+            # Perform PCA with 2 components for visualization
+            pca = PCA(n_components=2)
+            pca_scores = pca.fit_transform(scaled_data)
+            
+            # Get loadings (eigenvectors)
+            loadings = pca.components_.T * np.sqrt(pca.explained_variance_)
+            
+            # Map multivariate outliers to clean data indices
+            outlier_mask = np.zeros(len(df_clean), dtype=bool)
+            if 'multivariate_outlier' in df_full.columns:
+                # Find corresponding indices in cleaned data
+                for i, (clean_idx, full_idx) in enumerate(zip(df_clean.index, df_full.index)):
+                    if clean_idx in df_full.index:
+                        outlier_mask[i] = df_full.loc[clean_idx, 'multivariate_outlier']
+            
+            # Create the biplot
+            fig = go.Figure()
+            
+            # Add observations (scores)
+            # Normal points
+            normal_points = ~outlier_mask
+            fig.add_trace(go.Scatter(
+                x=pca_scores[normal_points, 0],
+                y=pca_scores[normal_points, 1],
+                mode='markers',
+                name='Observaciones normales',
+                marker=dict(
+                    size=8,
+                    color='lightblue',
+                    opacity=0.6,
+                    line=dict(width=1, color='darkblue')
+                ),
+                hovertemplate='<b>Muestra</b><br>' +
+                             'PC1: %{x:.2f}<br>' +
+                             'PC2: %{y:.2f}<br>' +
+                             '<extra></extra>'
+            ))
+            
+            # Outlier points
+            outlier_points = outlier_mask
+            if np.any(outlier_points):
+                fig.add_trace(go.Scatter(
+                    x=pca_scores[outlier_points, 0],
+                    y=pca_scores[outlier_points, 1],
+                    mode='markers',
+                    name='Outliers multivariados',
+                    marker=dict(
+                        size=12,
+                        color='red',
+                        opacity=0.8,
+                        symbol='diamond',
+                        line=dict(width=2, color='darkred')
+                    ),
+                    hovertemplate='<b>Outlier</b><br>' +
+                                 'PC1: %{x:.2f}<br>' +
+                                 'PC2: %{y:.2f}<br>' +
+                                 '<extra></extra>'
+                ))
+            
+            # Add loading vectors (variables)
+            loading_scale = 3  # Scale factor for visibility
+            for i, variable in enumerate(numeric_columns):
+                # Vector from origin to loading
+                fig.add_annotation(
+                    x=0, y=0,
+                    ax=loadings[i, 0] * loading_scale,
+                    ay=loadings[i, 1] * loading_scale,
+                    xref='x', yref='y',
+                    axref='x', ayref='y',
+                    arrowhead=2,
+                    arrowsize=1,
+                    arrowwidth=2,
+                    arrowcolor='green',
+                    opacity=0.7
+                )
+                
+                # Variable label
+                fig.add_annotation(
+                    x=loadings[i, 0] * loading_scale * 1.1,
+                    y=loadings[i, 1] * loading_scale * 1.1,
+                    text=variable,
+                    showarrow=False,
+                    font=dict(size=10, color='green'),
+                    bgcolor='rgba(255,255,255,0.8)',
+                    bordercolor='green',
+                    borderwidth=1
+                )
+            
+            # Update layout
+            fig.update_layout(
+                title=f'Biplot PCA - Outliers Multivariados<br>' +
+                      f'<span style="font-size:12px">PC1: {pca.explained_variance_ratio_[0]:.1%} varianza, ' +
+                      f'PC2: {pca.explained_variance_ratio_[1]:.1%} varianza</span>',
+                xaxis_title=f'Primera Componente Principal ({pca.explained_variance_ratio_[0]:.1%})',
+                yaxis_title=f'Segunda Componente Principal ({pca.explained_variance_ratio_[1]:.1%})',
+                height=600,
+                width=800,
+                showlegend=True,
+                hovermode='closest'
+            )
+            
+            # Add axis lines
+            fig.add_hline(y=0, line_dash="dash", line_color="gray", opacity=0.5)
+            fig.add_vline(x=0, line_dash="dash", line_color="gray", opacity=0.5)
+            
+            return {
+                'id': 'biplot_pca',
+                'title': 'Biplot PCA - Análisis Multivariado',
+                'data': json.loads(json.dumps(fig, cls=PlotlyJSONEncoder)),
+                'description': f'Biplot mostrando las dos primeras componentes principales que explican '
+                             f'{pca.explained_variance_ratio_[0] + pca.explained_variance_ratio_[1]:.1%} de la varianza total. '
+                             f'Los vectores verdes muestran la contribución de cada variable.'
+            }
+            
+        except Exception as e:
+            logging.error(f"Error generating biplot: {str(e)}")
+            return None
