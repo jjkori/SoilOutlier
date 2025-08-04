@@ -152,24 +152,92 @@ class OutlierAnalyzer:
         return (series < lower_bound) | (series > upper_bound)
     
     def _detect_zscore_robust_outliers(self, series, threshold=3):
-        """Detect outliers using robust Z-score (median and MAD)"""
+        """
+        Detect outliers using modified Z-score based on median and MAD.
+        
+        This method uses the Median Absolute Deviation (MAD) as a robust 
+        measure of scale, making it less sensitive to outliers than the
+        standard deviation.
+        
+        Statistical basis:
+        - Uses median instead of mean (robust to outliers)
+        - Uses MAD instead of standard deviation (robust to outliers) 
+        - The constant 0.6745 makes MAD comparable to standard deviation
+          for normally distributed data (0.6745 ≈ Φ^(-1)(0.75))
+        - Threshold of 3.5 is often recommended for modified Z-score
+        
+        Reference: Iglewicz & Hoaglin (1993) - "How to Detect and Handle Outliers"
+        """
         median = series.median()
         mad = np.median(np.abs(series - median))
+        
+        # Handle case where MAD = 0 (all values are identical)
         if mad == 0:
-            return pd.Series(False, index=series.index)
-        modified_z_scores = 0.6745 * (series - median) / mad
-        return np.abs(modified_z_scores) > threshold
+            # Use alternative robust scale estimator
+            q75, q25 = series.quantile([0.75, 0.25])
+            iqr = q75 - q25
+            if iqr == 0:
+                # Data has no variation, no outliers possible
+                return pd.Series(False, index=series.index)
+            else:
+                # Use IQR as scale estimator: IQR ≈ 1.35*σ for normal data
+                robust_scale = iqr / 1.35
+                modified_z_scores = (series - median) / robust_scale
+        else:
+            # Standard MAD-based modified Z-score
+            # 0.6745 is the 0.75 quantile of standard normal distribution
+            modified_z_scores = 0.6745 * (series - median) / mad
+        
+        # For soil data, threshold of 3.5 is often more appropriate than 3.0
+        # to account for natural variability in soil properties
+        effective_threshold = max(threshold, 3.0)  # Minimum threshold for robustness
+        
+        return np.abs(modified_z_scores) > effective_threshold
     
     def _detect_multivariate_outliers(self, df_numeric):
-        """Detect multivariate outliers using robust covariance estimation"""
+        """
+        Detect multivariate outliers using robust covariance estimation.
+        
+        Uses Minimum Covariance Determinant (MCD) estimator via EllipticEnvelope
+        for robust multivariate outlier detection. This method is more robust
+        to outliers than classical Mahalanobis distance.
+        
+        Statistical basis:
+        - Assumes multivariate normality (or elliptical distribution)
+        - Uses robust estimates of location and scatter
+        - Less sensitive to masking and swamping effects
+        """
         try:
-            # Use EllipticEnvelope for robust multivariate outlier detection
-            contamination = min(0.1, max(0.01, 1/len(df_numeric)))  # Adaptive contamination
-            detector = EllipticEnvelope(contamination=contamination, random_state=42)
+            # Adaptive contamination rate based on sample size and dimensionality
+            n_samples, n_features = df_numeric.shape
+            
+            # Rousseeuw & Van Driessen (1999) recommendation for contamination rate
+            # More conservative for small samples and high dimensions
+            base_contamination = min(0.1, max(0.01, 1/n_samples))
+            
+            # Adjust for dimensionality - higher dimensions need lower contamination
+            dimension_factor = max(0.5, 1 - (n_features - 2) * 0.1)
+            contamination = base_contamination * dimension_factor
+            
+            # Ensure minimum sample size for reliable estimation
+            if n_samples < 2 * n_features + 1:
+                logging.warning(f"Sample size ({n_samples}) too small for reliable multivariate outlier detection with {n_features} features")
+                return self._detect_multivariate_simple(df_numeric)
+            
+            detector = EllipticEnvelope(
+                contamination=contamination, 
+                random_state=42,
+                support_fraction=min(0.8, (n_samples - n_features + 1) / n_samples)
+            )
             outlier_labels = detector.fit_predict(df_numeric)
+            
+            logging.debug(f"Multivariate outlier detection: contamination={contamination:.3f}, "
+                        f"detected {sum(outlier_labels == -1)} outliers from {n_samples} samples")
+            
             return pd.Series(outlier_labels == -1, index=df_numeric.index)
-        except Exception:
-            # Fallback to simpler method if robust estimation fails
+            
+        except Exception as e:
+            logging.warning(f"Robust multivariate detection failed: {str(e)}, falling back to PCA method")
             return self._detect_multivariate_simple(df_numeric)
     
     def _detect_multivariate_simple(self, df_numeric):

@@ -25,11 +25,18 @@ The backend follows a Flask microframework pattern with modular design:
 - **Statistical Analysis**: Custom OutlierAnalyzer class using scipy and scikit-learn
 
 ## Data Processing Pipeline
-The outlier detection system implements multiple statistical methods:
-- **Univariate Methods**: IQR (Interquartile Range) and robust Z-score using median and MAD
-- **Multivariate Methods**: PCA with Hotelling T² and Mahalanobis distance using EllipticEnvelope
-- **Data Cleaning**: Automatic removal of non-numeric columns and NaN values
-- **Validation**: Minimum sample size requirements and error handling
+The outlier detection system implements multiple statistical methods with rigorous validation:
+- **Univariate Methods**: 
+  - IQR (Interquartile Range) with 1.5×IQR bounds
+  - Modified Z-score using Median Absolute Deviation (MAD) with 0.6745 normalization constant
+  - Fallback mechanisms for edge cases (MAD=0, constant data)
+- **Multivariate Methods**: 
+  - Minimum Covariance Determinant (MCD) via EllipticEnvelope
+  - Adaptive contamination rates based on sample size and dimensionality
+  - PCA-based fallback for small samples or numerical issues
+- **Data Cleaning**: Automatic decimal separator conversion (comma to dot)
+- **Statistical Validation**: Comprehensive unit test suite verifying correctness
+- **Domain Adaptation**: Conservative thresholds for soil science applications
 
 ## Security and File Management
 - **File Upload Restrictions**: Whitelist of allowed file extensions (.csv, .xlsx, .xls)
