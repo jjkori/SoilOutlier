@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoilOut: Detección de Outliers en Suelo</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Plotly.js for visualizations -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="text-center">
+                <h1><i class="fas fa-seedling"></i> SoilOut</h1>
+                <p class="subtitle">Detección Inteligente de Outliers en Datos de Suelo</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        
+        <!-- File Upload Section -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-upload"></i> Carga de Datos
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div id="uploadArea" class="upload-area">
+                            <div class="upload-icon">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                            </div>
+                            <h4>Arrastre archivos aquí o haga clic para seleccionar</h4>
+                            <p>Formatos soportados: CSV, Excel (.xlsx, .xls)</p>
+                            <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display: none;">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="controls-panel">
+                            <h5>Opciones de Carga</h5>
+                            <button class="btn btn-primary btn-block mb-2" id="pasteDataBtn">
+                                <i class="fas fa-paste"></i> Pegar desde Excel
+                            </button>
+                            <button class="btn btn-secondary btn-block" id="addRowBtn">
+                                <i class="fas fa-plus"></i> Agregar Fila
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Table Section -->
+        <div id="dataSection" class="card" style="display: none;">
+            <div class="card-header">
+                <i class="fas fa-table"></i> Datos de Suelo
+            </div>
+            <div class="card-body">
+                <div class="table-container">
+                    <div id="dataTable"></div>
+                </div>
+                
+                <!-- Legend for outlier highlighting -->
+                <div class="legend">
+                    <h5>Leyenda de Outliers:</h5>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #fff3cd; border-left: 4px solid #f39c12;"></div>
+                                <span>Outlier IQR</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #f8d7da; border-left: 4px solid #e74c3c;"></div>
+                                <span>Outlier Z-Score</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #d4edda; border-left: 4px solid #27ae60;"></div>
+                                <span>Outlier Multivariado</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #e2e3e5; border-left: 4px solid #2c3e50;"></div>
+                                <span>Cualquier Outlier</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analysis Controls -->
+        <div id="analysisSection" class="card">
+            <div class="card-header">
+                <i class="fas fa-cogs"></i> Configuración de Análisis
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="control-group">
+                            <label>Seleccionar Variables para Análisis:</label>
+                            <div id="columnSelection" class="checkbox-group">
+                                <!-- Populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="control-group">
+                            <label for="idColumnSelect">Columna de Identificación:</label>
+                            <select id="idColumnSelect" class="form-select">
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <button id="analyzeBtn" class="btn btn-success btn-block" disabled>
+                                <i class="fas fa-search"></i> Analizar Outliers
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analysis Results -->
+        <div id="resultsSection" class="card" style="display: none;">
+            <div class="card-header">
+                <i class="fas fa-chart-bar"></i> Resultados del Análisis
+            </div>
+            <div class="card-body">
+                <div id="analysisSummary">
+                    <!-- Populated by JavaScript -->
+                </div>
+                
+                <div class="mt-3">
+                    <button id="visualizeBtn" class="btn btn-primary" disabled>
+                        <i class="fas fa-chart-line"></i> Generar Visualizaciones
+                    </button>
+                    <button id="exportBtn" class="btn btn-warning" disabled>
+                        <i class="fas fa-download"></i> Exportar Resultados
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visualizations -->
+        <div id="visualizationsSection" class="card" style="display: none;">
+            <div class="card-header">
+                <i class="fas fa-chart-area"></i> Visualizaciones
+            </div>
+            <div class="card-body">
+                <div id="visualizations">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Information Panel -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-info-circle"></i> Información del Sistema
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5>Métodos de Detección de Outliers</h5>
+                        <ul>
+                            <li><strong>Rango Intercuartílico (IQR):</strong> Detecta valores fuera del rango Q1-1.5*IQR a Q3+1.5*IQR</li>
+                            <li><strong>Z-Score Robusto:</strong> Utiliza mediana y desviación absoluta mediana (MAD) para mayor robustez</li>
+                            <li><strong>Análisis Multivariado:</strong> Considera todas las variables simultáneamente usando métodos robustos</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h5>Consideraciones para Datos de Suelo</h5>
+                        <ul>
+                            <li>Los suelos tienen alta variabilidad natural</li>
+                            <li>Los outliers no siempre indican errores de medición</li>
+                            <li>Se recomienda revisar manualmente los outliers detectados</li>
+                            <li>Considere el contexto agronómico y las características del sitio</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading indicator (will be created by JavaScript) -->
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

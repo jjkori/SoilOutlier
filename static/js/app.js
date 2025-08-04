@@ -1,0 +1,669 @@
+class SoilOutApp {
+    constructor() {
+        this.data = [];
+        this.columns = [];
+        this.selectedColumns = [];
+        this.idColumn = '';
+        this.analysisResults = null;
+        
+        this.initializeEventListeners();
+        this.initializeTable();
+    }
+    
+    initializeEventListeners() {
+        // File upload
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            this.handleFileUpload(e.target.files[0]);
+        });
+        
+        // Drag and drop
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            this.handleFileUpload(e.dataTransfer.files[0]);
+        });
+        
+        uploadArea.addEventListener('click', () => {
+            document.getElementById('fileInput').click();
+        });
+        
+        // Analysis buttons
+        document.getElementById('analyzeBtn').addEventListener('click', () => {
+            this.performAnalysis();
+        });
+        
+        document.getElementById('visualizeBtn').addEventListener('click', () => {
+            this.generateVisualizations();
+        });
+        
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            this.exportResults();
+        });
+        
+        document.getElementById('addRowBtn').addEventListener('click', () => {
+            this.addRow();
+        });
+        
+        document.getElementById('pasteDataBtn').addEventListener('click', () => {
+            this.showPasteDialog();
+        });
+    }
+    
+    initializeTable() {
+        // Create initial empty table
+        this.createEmptyTable();
+    }
+    
+    createEmptyTable() {
+        const defaultColumns = [
+            'muestra_id', 'carbono_organico', 'densidad_aparente_total', 
+            'porcentaje_gravas', 'densidad_aparente_suelo_fino', 'stock_carbono_total_0_30cm'
+        ];
+        
+        this.columns = defaultColumns;
+        this.data = Array(10).fill().map(() => Array(defaultColumns.length).fill(''));
+        this.renderTable();
+        this.updateColumnControls();
+    }
+    
+    async handleFileUpload(file) {
+        if (!file) return;
+        
+        this.showLoading('Cargando archivo...');
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        try {
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Error al cargar archivo');
+            }
+            
+            const result = await response.json();
+            this.loadData(result);
+            this.showSuccess(`Archivo cargado: ${result.shape[0]} filas, ${result.shape[1]} columnas`);
+            
+        } catch (error) {
+            this.showError('Error al cargar archivo: ' + error.message);
+        } finally {
+            this.hideLoading();
+        }
+    }
+    
+    loadData(result) {
+        this.columns = result.columns;
+        this.data = result.data;
+        this.renderTable();
+        this.updateColumnControls();
+        document.getElementById('dataSection').style.display = 'block';
+    }
+    
+    renderTable() {
+        const container = document.getElementById('dataTable');
+        const table = document.createElement('table');
+        table.className = 'excel-table';
+        
+        // Create header
+        const thead = document.createElement('thead');
+        const headerRow = document.createElement('tr');
+        
+        this.columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headerRow.appendChild(th);
+        });
+        
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+        
+        // Create body
+        const tbody = document.createElement('tbody');
+        
+        this.data.forEach((row, rowIndex) => {
+            const tr = document.createElement('tr');
+            tr.dataset.rowIndex = rowIndex;
+            
+            row.forEach((cell, colIndex) => {
+                const td = document.createElement('td');
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = cell || '';
+                input.addEventListener('change', (e) => {
+                    this.updateCell(rowIndex, colIndex, e.target.value);
+                });
+                
+                td.appendChild(input);
+                tr.appendChild(td);
+            });
+            
+            tbody.appendChild(tr);
+        });
+        
+        table.appendChild(tbody);
+        container.innerHTML = '';
+        container.appendChild(table);
+        
+        this.applyOutlierHighlighting();
+    }
+    
+    updateCell(rowIndex, colIndex, value) {
+        if (!this.data[rowIndex]) {
+            this.data[rowIndex] = Array(this.columns.length).fill('');
+        }
+        this.data[rowIndex][colIndex] = value;
+    }
+    
+    addRow() {
+        const newRow = Array(this.columns.length).fill('');
+        this.data.push(newRow);
+        this.renderTable();
+    }
+    
+    showPasteDialog() {
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+        modal.innerHTML = `
+            <div class="modal-content">
+                <h3>Pegar Datos desde Excel</h3>
+                <p>Pegue los datos copiados desde Excel (incluye encabezados):</p>
+                <textarea id="pasteArea" rows="10" cols="50" placeholder="Pegue aquí los datos..."></textarea>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary" onclick="app.processPastedData()">Procesar</button>
+                    <button class="btn btn-secondary" onclick="app.closeModal()">Cancelar</button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+        document.getElementById('pasteArea').focus();
+    }
+    
+    processPastedData() {
+        const textarea = document.getElementById('pasteArea');
+        const text = textarea.value.trim();
+        
+        if (!text) {
+            this.showError('No hay datos para procesar');
+            return;
+        }
+        
+        try {
+            const lines = text.split('\n');
+            const headers = lines[0].split('\t');
+            const data = lines.slice(1).map(line => line.split('\t'));
+            
+            this.columns = headers;
+            this.data = data;
+            this.renderTable();
+            this.updateColumnControls();
+            this.closeModal();
+            
+            document.getElementById('dataSection').style.display = 'block';
+            this.showSuccess(`Datos cargados: ${data.length} filas, ${headers.length} columnas`);
+            
+        } catch (error) {
+            this.showError('Error al procesar datos: ' + error.message);
+        }
+    }
+    
+    closeModal() {
+        const modal = document.querySelector('.modal');
+        if (modal) {
+            modal.remove();
+        }
+    }
+    
+    updateColumnControls() {
+        // Update column selection checkboxes
+        const container = document.getElementById('columnSelection');
+        container.innerHTML = '';
+        
+        this.columns.forEach(col => {
+            const div = document.createElement('div');
+            div.className = 'checkbox-item';
+            
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.id = `col_${col}`;
+            input.value = col;
+            input.addEventListener('change', () => {
+                this.updateSelectedColumns();
+            });
+            
+            const label = document.createElement('label');
+            label.htmlFor = `col_${col}`;
+            label.textContent = col;
+            
+            div.appendChild(input);
+            div.appendChild(label);
+            container.appendChild(div);
+        });
+        
+        // Update ID column selector
+        const idSelect = document.getElementById('idColumnSelect');
+        idSelect.innerHTML = '<option value="">Seleccionar...</option>';
+        
+        this.columns.forEach(col => {
+            const option = document.createElement('option');
+            option.value = col;
+            option.textContent = col;
+            idSelect.appendChild(option);
+        });
+        
+        idSelect.addEventListener('change', (e) => {
+            this.idColumn = e.target.value;
+        });
+    }
+    
+    updateSelectedColumns() {
+        const checkboxes = document.querySelectorAll('#columnSelection input[type="checkbox"]:checked');
+        this.selectedColumns = Array.from(checkboxes).map(cb => cb.value);
+        
+        // Enable/disable analysis button
+        document.getElementById('analyzeBtn').disabled = this.selectedColumns.length === 0;
+    }
+    
+    async performAnalysis() {
+        if (this.selectedColumns.length === 0) {
+            this.showError('Seleccione al menos una columna para análisis');
+            return;
+        }
+        
+        this.showLoading('Analizando outliers...');
+        
+        try {
+            const response = await fetch('/api/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    data: this.data,
+                    columns: this.columns,
+                    selectedColumns: this.selectedColumns,
+                    idColumn: this.idColumn
+                })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Error en análisis');
+            }
+            
+            this.analysisResults = await response.json();
+            this.displayAnalysisResults();
+            this.showSuccess('Análisis completado');
+            
+        } catch (error) {
+            this.showError('Error en análisis: ' + error.message);
+        } finally {
+            this.hideLoading();
+        }
+    }
+    
+    displayAnalysisResults() {
+        if (!this.analysisResults) return;
+        
+        // Update data with results
+        this.data = this.analysisResults.processed_data.map(row => 
+            this.columns.map(col => row[col] || '')
+        );
+        
+        // Update columns with new outlier columns
+        this.columns = this.analysisResults.columns;
+        this.renderTable();
+        
+        // Show analysis summary
+        this.displayAnalysisSummary();
+        
+        // Show results section
+        document.getElementById('resultsSection').style.display = 'block';
+        document.getElementById('exportBtn').disabled = false;
+        document.getElementById('visualizeBtn').disabled = false;
+    }
+    
+    displayAnalysisSummary() {
+        const container = document.getElementById('analysisSummary');
+        const summary = this.analysisResults.outlier_summary;
+        const info = this.analysisResults.analysis_info;
+        
+        let html = `
+            <div class="results-summary">
+                <div class="summary-card">
+                    <h4>Muestras Analizadas</h4>
+                    <div class="value">${info.samples_analyzed}</div>
+                    <small>de ${info.total_samples} totales</small>
+                </div>
+        `;
+        
+        // Add summary for each column
+        this.selectedColumns.forEach(col => {
+            if (summary[col]) {
+                const colSummary = summary[col];
+                html += `
+                    <div class="summary-card">
+                        <h4>${col}</h4>
+                        <div class="value">${colSummary.iqr_outliers + colSummary.zscore_outliers}</div>
+                        <small>outliers detectados</small>
+                    </div>
+                `;
+            }
+        });
+        
+        if (summary.multivariate) {
+            html += `
+                <div class="summary-card">
+                    <h4>Outliers Multivariados</h4>
+                    <div class="value">${summary.multivariate.total_outliers}</div>
+                    <small>detectados</small>
+                </div>
+            `;
+        }
+        
+        html += '</div>';
+        
+        // Add detailed explanation
+        html += `
+            <div class="analysis-explanation">
+                <h5>Métodos Utilizados:</h5>
+                <ul>
+                    <li><strong>IQR (Rango Intercuartílico):</strong> Identifica valores fuera del rango Q1-1.5*IQR a Q3+1.5*IQR</li>
+                    <li><strong>Z-Score Robusto:</strong> Usa mediana y desviación absoluta mediana para detectar outliers</li>
+                    ${summary.multivariate ? '<li><strong>Análisis Multivariado:</strong> Detecta outliers considerando todas las variables simultáneamente</li>' : ''}
+                </ul>
+            </div>
+        `;
+        
+        container.innerHTML = html;
+    }
+    
+    applyOutlierHighlighting() {
+        if (!this.analysisResults) return;
+        
+        const table = document.querySelector('.excel-table tbody');
+        if (!table) return;
+        
+        const rows = table.querySelectorAll('tr');
+        
+        rows.forEach((row, rowIndex) => {
+            const rowData = this.analysisResults.processed_data[rowIndex];
+            if (!rowData) return;
+            
+            // Check for different types of outliers
+            let hasOutlier = false;
+            
+            if (rowData.any_outlier) {
+                row.classList.add('outlier-any');
+                hasOutlier = true;
+            } else if (rowData.multivariate_outlier) {
+                row.classList.add('outlier-multivariate');
+                hasOutlier = true;
+            } else {
+                // Check for individual column outliers
+                this.selectedColumns.forEach(col => {
+                    if (rowData[`${col}_outlier_iqr`]) {
+                        row.classList.add('outlier-iqr');
+                        hasOutlier = true;
+                    } else if (rowData[`${col}_outlier_zscore`]) {
+                        row.classList.add('outlier-zscore');
+                        hasOutlier = true;
+                    }
+                });
+            }
+        });
+    }
+    
+    async generateVisualizations() {
+        if (this.selectedColumns.length === 0) {
+            this.showError('Seleccione columnas para visualizar');
+            return;
+        }
+        
+        this.showLoading('Generando visualizaciones...');
+        
+        try {
+            const response = await fetch('/api/visualizations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    data: this.data,
+                    columns: this.columns,
+                    selectedColumns: this.selectedColumns
+                })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Error generando visualizaciones');
+            }
+            
+            const plots = await response.json();
+            this.displayVisualizations(plots);
+            this.showSuccess('Visualizaciones generadas');
+            
+        } catch (error) {
+            this.showError('Error generando visualizaciones: ' + error.message);
+        } finally {
+            this.hideLoading();
+        }
+    }
+    
+    displayVisualizations(plots) {
+        const container = document.getElementById('visualizations');
+        container.innerHTML = '';
+        
+        // Display box plots
+        if (plots.boxplots) {
+            const section = document.createElement('div');
+            section.innerHTML = '<h4>Diagramas de Caja</h4>';
+            const grid = document.createElement('div');
+            grid.className = 'plot-grid';
+            
+            plots.boxplots.forEach(plot => {
+                const plotDiv = document.createElement('div');
+                plotDiv.className = 'plot-container';
+                plotDiv.id = plot.id;
+                plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
+                
+                grid.appendChild(plotDiv);
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
+            
+            section.appendChild(grid);
+            container.appendChild(section);
+        }
+        
+        // Display histograms
+        if (plots.histograms) {
+            const section = document.createElement('div');
+            section.innerHTML = '<h4>Histogramas</h4>';
+            const grid = document.createElement('div');
+            grid.className = 'plot-grid';
+            
+            plots.histograms.forEach(plot => {
+                const plotDiv = document.createElement('div');
+                plotDiv.className = 'plot-container';
+                plotDiv.id = plot.id;
+                plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
+                
+                grid.appendChild(plotDiv);
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
+            
+            section.appendChild(grid);
+            container.appendChild(section);
+        }
+        
+        // Display scatter plots
+        if (plots.scatterplots) {
+            const section = document.createElement('div');
+            section.innerHTML = '<h4>Diagramas de Dispersión</h4>';
+            const grid = document.createElement('div');
+            grid.className = 'plot-grid';
+            
+            plots.scatterplots.forEach(plot => {
+                const plotDiv = document.createElement('div');
+                plotDiv.className = 'plot-container';
+                plotDiv.id = plot.id;
+                plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
+                
+                grid.appendChild(plotDiv);
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
+            
+            section.appendChild(grid);
+            container.appendChild(section);
+        }
+        
+        document.getElementById('visualizationsSection').style.display = 'block';
+    }
+    
+    async exportResults() {
+        if (!this.analysisResults) {
+            this.showError('No hay resultados para exportar');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/export', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    data: this.analysisResults.processed_data,
+                    columns: this.analysisResults.columns
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error('Error al exportar');
+            }
+            
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'soil_outlier_results.xlsx';
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            this.showSuccess('Archivo exportado exitosamente');
+            
+        } catch (error) {
+            this.showError('Error al exportar: ' + error.message);
+        }
+    }
+    
+    showLoading(message = 'Cargando...') {
+        let loader = document.getElementById('loader');
+        if (!loader) {
+            loader = document.createElement('div');
+            loader.id = 'loader';
+            loader.className = 'loading';
+            document.body.appendChild(loader);
+        }
+        loader.textContent = message;
+        loader.style.display = 'block';
+    }
+    
+    hideLoading() {
+        const loader = document.getElementById('loader');
+        if (loader) {
+            loader.style.display = 'none';
+        }
+    }
+    
+    showError(message) {
+        this.showMessage(message, 'error');
+    }
+    
+    showSuccess(message) {
+        this.showMessage(message, 'success');
+    }
+    
+    showMessage(message, type) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = type;
+        messageDiv.textContent = message;
+        
+        document.body.appendChild(messageDiv);
+        
+        setTimeout(() => {
+            messageDiv.remove();
+        }, 5000);
+    }
+}
+
+// Initialize app when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    window.app = new SoilOutApp();
+});
+
+// Add modal styles
+const modalStyles = `
+.modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: white;
+    padding: 2rem;
+    border-radius: 8px;
+    max-width: 600px;
+    width: 90%;
+    max-height: 80%;
+    overflow-y: auto;
+}
+
+.modal-content h3 {
+    margin-top: 0;
+    color: var(--primary-color);
+}
+
+.modal-content textarea {
+    width: 100%;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 0.5rem;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+.modal-buttons {
+    margin-top: 1rem;
+    text-align: right;
+}
+`;
+
+// Add modal styles to document
+const styleSheet = document.createElement('style');
+styleSheet.textContent = modalStyles;
+document.head.appendChild(styleSheet);

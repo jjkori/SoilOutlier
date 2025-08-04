@@ -1,0 +1,270 @@
+import pandas as pd
+import numpy as np
+from scipy import stats
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+from sklearn.covariance import EllipticEnvelope
+import plotly.graph_objects as go
+import plotly.express as px
+from plotly.utils import PlotlyJSONEncoder
+import json
+
+class OutlierAnalyzer:
+    def __init__(self):
+        self.outlier_methods = {
+            'iqr': self._detect_iqr_outliers,
+            'zscore_robust': self._detect_zscore_robust_outliers,
+            'multivariate': self._detect_multivariate_outliers
+        }
+    
+    def analyze(self, df, selected_columns, id_column=''):
+        """
+        Main analysis function that detects outliers using multiple methods
+        """
+        results = {
+            'original_data': df.to_dict('records'),
+            'columns': df.columns.tolist(),
+            'outlier_summary': {},
+            'analysis_info': {}
+        }
+        
+        # Filter to numeric columns only
+        numeric_columns = []
+        for col in selected_columns:
+            if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
+                numeric_columns.append(col)
+        
+        if not numeric_columns:
+            raise ValueError("No numeric columns found for analysis")
+        
+        # Create working dataframe with numeric columns
+        df_numeric = df[numeric_columns].copy()
+        
+        # Remove rows with any NaN values
+        df_clean = df_numeric.dropna()
+        
+        if len(df_clean) < 5:
+            raise ValueError("Insufficient data points for analysis (minimum 5 required)")
+        
+        results['analysis_info'] = {
+            'total_samples': len(df),
+            'samples_analyzed': len(df_clean),
+            'columns_analyzed': numeric_columns,
+            'samples_excluded_nan': len(df) - len(df_clean)
+        }
+        
+        # Initialize outlier tracking
+        outlier_results = pd.DataFrame(index=df_clean.index)
+        
+        # 1. Univariate outlier detection - IQR method
+        for col in numeric_columns:
+            outlier_results[f'{col}_outlier_iqr'] = self._detect_iqr_outliers(df_clean[col])
+        
+        # 2. Univariate outlier detection - Robust Z-score
+        for col in numeric_columns:
+            outlier_results[f'{col}_outlier_zscore'] = self._detect_zscore_robust_outliers(df_clean[col])
+        
+        # 3. Multivariate outlier detection
+        if len(numeric_columns) > 1:
+            multivariate_outliers = self._detect_multivariate_outliers(df_clean[numeric_columns])
+            outlier_results['multivariate_outlier'] = multivariate_outliers
+        
+        # Combine results with original data
+        df_results = df.copy()
+        
+        # Add outlier columns to results
+        for col in outlier_results.columns:
+            df_results[col] = False  # Initialize with False
+            df_results.loc[outlier_results.index, col] = outlier_results[col]
+        
+        # Add summary columns
+        iqr_cols = [col for col in outlier_results.columns if 'iqr' in col]
+        zscore_cols = [col for col in outlier_results.columns if 'zscore' in col]
+        
+        # Create a series for any_univariate_outlier
+        if iqr_cols or zscore_cols:
+            any_univariate = outlier_results[iqr_cols + zscore_cols].any(axis=1)
+            df_results['any_univariate_outlier'] = False
+            df_results.loc[any_univariate.index, 'any_univariate_outlier'] = any_univariate
+        else:
+            df_results['any_univariate_outlier'] = False
+        
+        if 'multivariate_outlier' in outlier_results.columns:
+            df_results['any_outlier'] = (
+                df_results['any_univariate_outlier'] | 
+                df_results['multivariate_outlier']
+            )
+        else:
+            df_results['any_outlier'] = df_results['any_univariate_outlier']
+        
+        # Generate summary statistics
+        outlier_summary = {}
+        for col in numeric_columns:
+            col_data = df_clean[col]
+            outlier_summary[col] = {
+                'mean': float(col_data.mean()),
+                'median': float(col_data.median()),
+                'std': float(col_data.std()),
+                'mad': float(np.median(np.abs(col_data - col_data.median()))),
+                'q25': float(col_data.quantile(0.25)),
+                'q75': float(col_data.quantile(0.75)),
+                'iqr_outliers': int(outlier_results[f'{col}_outlier_iqr'].sum()),
+                'zscore_outliers': int(outlier_results[f'{col}_outlier_zscore'].sum())
+            }
+        
+        if 'multivariate_outlier' in outlier_results.columns:
+            outlier_summary['multivariate'] = {
+                'total_outliers': int(outlier_results['multivariate_outlier'].sum())
+            }
+        
+        results.update({
+            'processed_data': df_results.to_dict('records'),
+            'columns': df_results.columns.tolist(),
+            'outlier_summary': outlier_summary
+        })
+        
+        return results
+    
+    def _detect_iqr_outliers(self, series):
+        """Detect outliers using Interquartile Range method"""
+        Q1 = series.quantile(0.25)
+        Q3 = series.quantile(0.75)
+        IQR = Q3 - Q1
+        lower_bound = Q1 - 1.5 * IQR
+        upper_bound = Q3 + 1.5 * IQR
+        return (series < lower_bound) | (series > upper_bound)
+    
+    def _detect_zscore_robust_outliers(self, series, threshold=3):
+        """Detect outliers using robust Z-score (median and MAD)"""
+        median = series.median()
+        mad = np.median(np.abs(series - median))
+        if mad == 0:
+            return pd.Series(False, index=series.index)
+        modified_z_scores = 0.6745 * (series - median) / mad
+        return np.abs(modified_z_scores) > threshold
+    
+    def _detect_multivariate_outliers(self, df_numeric):
+        """Detect multivariate outliers using robust covariance estimation"""
+        try:
+            # Use EllipticEnvelope for robust multivariate outlier detection
+            contamination = min(0.1, max(0.01, 1/len(df_numeric)))  # Adaptive contamination
+            detector = EllipticEnvelope(contamination=contamination, random_state=42)
+            outlier_labels = detector.fit_predict(df_numeric)
+            return pd.Series(outlier_labels == -1, index=df_numeric.index)
+        except Exception:
+            # Fallback to simpler method if robust estimation fails
+            return self._detect_multivariate_simple(df_numeric)
+    
+    def _detect_multivariate_simple(self, df_numeric):
+        """Simple multivariate outlier detection using PCA"""
+        try:
+            scaler = StandardScaler()
+            scaled_data = scaler.fit_transform(df_numeric)
+            
+            # Use PCA to reduce dimensionality if needed
+            n_components = min(3, df_numeric.shape[1])
+            pca = PCA(n_components=n_components)
+            pca_data = pca.fit_transform(scaled_data)
+            
+            # Calculate distances from center
+            center = np.mean(pca_data, axis=0)
+            distances = np.sqrt(np.sum((pca_data - center) ** 2, axis=1))
+            
+            # Use 95th percentile as threshold
+            threshold = np.percentile(distances, 95)
+            return pd.Series(distances > threshold, index=df_numeric.index)
+        except Exception:
+            # If all else fails, return no outliers
+            return pd.Series(False, index=df_numeric.index)
+    
+    def generate_plots(self, df, selected_columns):
+        """Generate visualization plots for the data"""
+        plots = {}
+        
+        # Filter to numeric columns
+        numeric_columns = []
+        for col in selected_columns:
+            if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
+                numeric_columns.append(col)
+        
+        if not numeric_columns:
+            return {'error': 'No numeric columns available for plotting'}
+        
+        df_clean = df[numeric_columns].dropna()
+        
+        # 1. Box plots for each variable
+        box_plots = []
+        for col in numeric_columns:
+            fig = go.Figure()
+            fig.add_trace(go.Box(
+                y=df_clean[col],
+                name=col,
+                boxpoints='outliers',
+                jitter=0.3,
+                pointpos=-1.8
+            ))
+            fig.update_layout(
+                title=f'Distribución de {col}',
+                yaxis_title=col,
+                height=400
+            )
+            box_plots.append({
+                'id': f'box_{col}',
+                'title': f'Box Plot - {col}',
+                'data': json.loads(json.dumps(fig, cls=PlotlyJSONEncoder))
+            })
+        
+        plots['boxplots'] = box_plots
+        
+        # 2. Histograms
+        hist_plots = []
+        for col in numeric_columns:
+            fig = go.Figure()
+            fig.add_trace(go.Histogram(
+                x=df_clean[col],
+                name=col,
+                opacity=0.7,
+                nbinsx=min(30, len(df_clean) // 3)
+            ))
+            fig.update_layout(
+                title=f'Histograma de {col}',
+                xaxis_title=col,
+                yaxis_title='Frecuencia',
+                height=400
+            )
+            hist_plots.append({
+                'id': f'hist_{col}',
+                'title': f'Histograma - {col}',
+                'data': json.loads(json.dumps(fig, cls=PlotlyJSONEncoder))
+            })
+        
+        plots['histograms'] = hist_plots
+        
+        # 3. Scatter plot matrix (if multiple variables)
+        if len(numeric_columns) >= 2:
+            scatter_plots = []
+            for i, col1 in enumerate(numeric_columns):
+                for j, col2 in enumerate(numeric_columns[i+1:], i+1):
+                    fig = go.Figure()
+                    fig.add_trace(go.Scatter(
+                        x=df_clean[col1],
+                        y=df_clean[col2],
+                        mode='markers',
+                        name='Datos',
+                        marker=dict(size=8, opacity=0.6)
+                    ))
+                    fig.update_layout(
+                        title=f'{col1} vs {col2}',
+                        xaxis_title=col1,
+                        yaxis_title=col2,
+                        height=400
+                    )
+                    scatter_plots.append({
+                        'id': f'scatter_{col1}_{col2}',
+                        'title': f'Dispersión - {col1} vs {col2}',
+                        'data': json.loads(json.dumps(fig, cls=PlotlyJSONEncoder))
+                    })
+            
+            plots['scatterplots'] = scatter_plots
+        
+        return plots
