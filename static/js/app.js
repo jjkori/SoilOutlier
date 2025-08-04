@@ -70,10 +70,27 @@ class SoilOutApp {
             'porcentaje_gravas', 'densidad_aparente_suelo_fino', 'stock_carbono_total_0_30cm'
         ];
         
+        // Create sample data for demonstration
+        const sampleData = [
+            ['M001', '2.5', '1.3', '15', '1.1', '45'],
+            ['M002', '3.2', '1.2', '8', '1.0', '52'],
+            ['M003', '1.8', '1.4', '22', '1.2', '38'],
+            ['M004', '4.1', '1.1', '5', '0.9', '68'],
+            ['M005', '2.9', '1.3', '12', '1.1', '49'],
+            ['M006', '3.5', '1.2', '18', '1.0', '55'],
+            ['M007', '2.1', '1.5', '25', '1.3', '41'],
+            ['M008', '3.8', '1.0', '3', '0.8', '62'],
+            ['M009', '2.7', '1.3', '14', '1.1', '47'],
+            ['M010', '5.2', '0.9', '2', '0.7', '89'] // This could be an outlier
+        ];
+        
         this.columns = defaultColumns;
-        this.data = Array(10).fill().map(() => Array(defaultColumns.length).fill(''));
+        this.data = sampleData;
         this.renderTable();
         this.updateColumnControls();
+        
+        // Show data section since we have sample data
+        document.getElementById('dataSection').style.display = 'block';
     }
     
     async handleFileUpload(file) {
@@ -275,8 +292,14 @@ class SoilOutApp {
         const checkboxes = document.querySelectorAll('#columnSelection input[type="checkbox"]:checked');
         this.selectedColumns = Array.from(checkboxes).map(cb => cb.value);
         
+        console.log('Selected columns:', this.selectedColumns); // Debug log
+        
         // Enable/disable analysis button
-        document.getElementById('analyzeBtn').disabled = this.selectedColumns.length === 0;
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        if (analyzeBtn) {
+            analyzeBtn.disabled = this.selectedColumns.length === 0;
+            console.log('Analyze button disabled:', analyzeBtn.disabled); // Debug log
+        }
     }
     
     async performAnalysis() {

@@ -28,14 +28,20 @@ class OutlierAnalyzer:
             'analysis_info': {}
         }
         
-        # Filter to numeric columns only
+        # Convert selected columns to numeric where possible
         numeric_columns = []
         for col in selected_columns:
-            if col in df.columns and pd.api.types.is_numeric_dtype(df[col]):
-                numeric_columns.append(col)
+            if col in df.columns:
+                try:
+                    # Try to convert to numeric
+                    df[col] = pd.to_numeric(df[col], errors='coerce')
+                    if not df[col].isna().all():  # If not all values are NaN after conversion
+                        numeric_columns.append(col)
+                except Exception:
+                    continue
         
         if not numeric_columns:
-            raise ValueError("No numeric columns found for analysis")
+            raise ValueError("No numeric columns found for analysis. Please ensure selected columns contain numeric data.")
         
         # Create working dataframe with numeric columns
         df_numeric = df[numeric_columns].copy()

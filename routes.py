@@ -74,6 +74,9 @@ def analyze_outliers():
         selected_columns = data.get('selectedColumns', [])
         id_column = data.get('idColumn', '')
         
+        app.logger.debug(f"Received data - Rows: {len(table_data)}, Columns: {columns}")
+        app.logger.debug(f"Selected columns: {selected_columns}")
+        
         if not table_data or not columns:
             return jsonify({'error': 'No data provided'}), 400
         
