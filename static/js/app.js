@@ -65,32 +65,30 @@ class SoilOutApp {
     }
     
     createEmptyTable() {
-        const defaultColumns = [
-            'muestra_id', 'carbono_organico', 'densidad_aparente_total', 
-            'porcentaje_gravas', 'densidad_aparente_suelo_fino', 'stock_carbono_total_0_30cm'
-        ];
+        // Initialize with empty data - user needs to upload their own data
+        this.columns = [];
+        this.data = [];
         
-        // Create sample data for demonstration
-        const sampleData = [
-            ['M001', '2.5', '1.3', '15', '1.1', '45'],
-            ['M002', '3.2', '1.2', '8', '1.0', '52'],
-            ['M003', '1.8', '1.4', '22', '1.2', '38'],
-            ['M004', '4.1', '1.1', '5', '0.9', '68'],
-            ['M005', '2.9', '1.3', '12', '1.1', '49'],
-            ['M006', '3.5', '1.2', '18', '1.0', '55'],
-            ['M007', '2.1', '1.5', '25', '1.3', '41'],
-            ['M008', '3.8', '1.0', '3', '0.8', '62'],
-            ['M009', '2.7', '1.3', '14', '1.1', '47'],
-            ['M010', '5.2', '0.9', '2', '0.7', '89'] // This could be an outlier
-        ];
+        // Don't render table or show data section until user uploads data
+        // Keep the section hidden until data is loaded
+        document.getElementById('dataSection').style.display = 'none';
         
-        this.columns = defaultColumns;
-        this.data = sampleData;
-        this.renderTable();
-        this.updateColumnControls();
-        
-        // Show data section since we have sample data
-        document.getElementById('dataSection').style.display = 'block';
+        // Show a message in the upload area encouraging data upload
+        this.showUploadPrompt();
+    }
+    
+    showUploadPrompt() {
+        const uploadArea = document.getElementById('uploadArea');
+        if (uploadArea && this.data.length === 0) {
+            // Add a subtle hint that data needs to be uploaded
+            const hint = uploadArea.querySelector('.upload-hint');
+            if (!hint) {
+                const hintElement = document.createElement('div');
+                hintElement.className = 'upload-hint';
+                hintElement.innerHTML = '<small class="text-muted"><i class="fas fa-info-circle"></i> Para comenzar el análisis, cargue sus datos de suelo</small>';
+                uploadArea.appendChild(hintElement);
+            }
+        }
     }
     
     async handleFileUpload(file) {
@@ -128,7 +126,15 @@ class SoilOutApp {
         this.data = result.data;
         this.renderTable();
         this.updateColumnControls();
+        
+        // Show data section now that we have actual data
         document.getElementById('dataSection').style.display = 'block';
+        
+        // Remove the upload hint since we now have data
+        const hint = document.querySelector('.upload-hint');
+        if (hint) {
+            hint.remove();
+        }
     }
     
     renderTable() {
@@ -231,7 +237,15 @@ class SoilOutApp {
             this.updateColumnControls();
             this.closeModal();
             
+            // Show data section now that we have pasted data
             document.getElementById('dataSection').style.display = 'block';
+            
+            // Remove the upload hint since we now have data
+            const hint = document.querySelector('.upload-hint');
+            if (hint) {
+                hint.remove();
+            }
+            
             this.showSuccess(`Datos cargados: ${data.length} filas, ${headers.length} columnas`);
             
         } catch (error) {
