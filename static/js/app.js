@@ -507,15 +507,24 @@ class SoilOutApp {
             plots.boxplots.forEach(plot => {
                 const plotDiv = document.createElement('div');
                 plotDiv.className = 'plot-container';
-                plotDiv.id = plot.id;
                 plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
                 
+                const chartDiv = document.createElement('div');
+                chartDiv.id = plot.id;
+                chartDiv.style.width = '100%';
+                chartDiv.style.height = '400px';
+                
+                plotDiv.appendChild(chartDiv);
                 grid.appendChild(plotDiv);
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
             });
             
             section.appendChild(grid);
             container.appendChild(section);
+            
+            // Create plots after DOM elements are added
+            plots.boxplots.forEach(plot => {
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
         }
         
         // Display histograms
@@ -528,15 +537,24 @@ class SoilOutApp {
             plots.histograms.forEach(plot => {
                 const plotDiv = document.createElement('div');
                 plotDiv.className = 'plot-container';
-                plotDiv.id = plot.id;
                 plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
                 
+                const chartDiv = document.createElement('div');
+                chartDiv.id = plot.id;
+                chartDiv.style.width = '100%';
+                chartDiv.style.height = '400px';
+                
+                plotDiv.appendChild(chartDiv);
                 grid.appendChild(plotDiv);
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
             });
             
             section.appendChild(grid);
             container.appendChild(section);
+            
+            // Create plots after DOM elements are added
+            plots.histograms.forEach(plot => {
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
         }
         
         // Display scatter plots
@@ -549,15 +567,24 @@ class SoilOutApp {
             plots.scatterplots.forEach(plot => {
                 const plotDiv = document.createElement('div');
                 plotDiv.className = 'plot-container';
-                plotDiv.id = plot.id;
                 plotDiv.innerHTML = `<h5>${plot.title}</h5>`;
                 
+                const chartDiv = document.createElement('div');
+                chartDiv.id = plot.id;
+                chartDiv.style.width = '100%';
+                chartDiv.style.height = '400px';
+                
+                plotDiv.appendChild(chartDiv);
                 grid.appendChild(plotDiv);
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
             });
             
             section.appendChild(grid);
             container.appendChild(section);
+            
+            // Create plots after DOM elements are added
+            plots.scatterplots.forEach(plot => {
+                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+            });
         }
         
         document.getElementById('visualizationsSection').style.display = 'block';
