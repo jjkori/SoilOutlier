@@ -110,17 +110,8 @@ def export_results():
         
         # Create Excel file in memory
         output = BytesIO()
-        try:
-            with pd.ExcelWriter(output, engine='openpyxl') as writer:
-                df_results.to_excel(writer, sheet_name='Soil_Outlier_Analysis', index=False)
-        except Exception:
-            # Fallback: create temporary file and send that
-            import tempfile
-            with tempfile.NamedTemporaryFile(suffix='.xlsx', delete=False) as tmp:
-                df_results.to_excel(tmp.name, engine='openpyxl', sheet_name='Soil_Outlier_Analysis', index=False)
-                with open(tmp.name, 'rb') as f:
-                    output = BytesIO(f.read())
-                os.unlink(tmp.name)
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df_results.to_excel(writer, sheet_name='Soil_Outlier_Analysis', index=False)
         
         output.seek(0)
         
