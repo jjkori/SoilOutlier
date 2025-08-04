@@ -92,29 +92,40 @@ class SoilOutApp {
     }
     
     async handleFileUpload(file) {
-        if (!file) return;
+        if (!file) {
+            console.log('No file provided');
+            return;
+        }
         
+        console.log('Starting file upload:', file.name, file.type, file.size);
         this.showLoading('Cargando archivo...');
         
         const formData = new FormData();
         formData.append('file', file);
         
         try {
+            console.log('Sending file to server...');
             const response = await fetch('/api/upload', {
                 method: 'POST',
                 body: formData
             });
             
+            console.log('Response status:', response.status);
+            
             if (!response.ok) {
                 const error = await response.json();
+                console.error('Server error:', error);
                 throw new Error(error.error || 'Error al cargar archivo');
             }
             
             const result = await response.json();
+            console.log('Upload successful:', result);
+            
             this.loadData(result);
             this.showSuccess(`Archivo cargado: ${result.shape[0]} filas, ${result.shape[1]} columnas`);
             
         } catch (error) {
+            console.error('Upload failed:', error);
             this.showError('Error al cargar archivo: ' + error.message);
         } finally {
             this.hideLoading();
@@ -122,8 +133,13 @@ class SoilOutApp {
     }
     
     loadData(result) {
+        console.log('Loading data:', result);
+        
         this.columns = result.columns;
         this.data = result.data;
+        
+        console.log('Data loaded - columns:', this.columns.length, 'rows:', this.data.length);
+        
         this.renderTable();
         this.updateColumnControls();
         
@@ -135,6 +151,8 @@ class SoilOutApp {
         if (hint) {
             hint.remove();
         }
+        
+        console.log('Data section should now be visible');
     }
     
     renderTable() {
