@@ -523,7 +523,17 @@ class SoilOutApp {
             
             // Create plots after DOM elements are added
             plots.boxplots.forEach(plot => {
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+                const layout = {
+                    ...plot.data.layout,
+                    autosize: true,
+                    responsive: true,
+                    margin: { l: 60, r: 30, t: 60, b: 60 }
+                };
+                const config = {
+                    responsive: true,
+                    displayModeBar: false
+                };
+                Plotly.newPlot(plot.id, plot.data.data, layout, config);
             });
         }
         
@@ -553,7 +563,17 @@ class SoilOutApp {
             
             // Create plots after DOM elements are added
             plots.histograms.forEach(plot => {
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+                const layout = {
+                    ...plot.data.layout,
+                    autosize: true,
+                    responsive: true,
+                    margin: { l: 60, r: 30, t: 60, b: 60 }
+                };
+                const config = {
+                    responsive: true,
+                    displayModeBar: false
+                };
+                Plotly.newPlot(plot.id, plot.data.data, layout, config);
             });
         }
         
@@ -583,7 +603,17 @@ class SoilOutApp {
             
             // Create plots after DOM elements are added
             plots.scatterplots.forEach(plot => {
-                Plotly.newPlot(plot.id, plot.data.data, plot.data.layout);
+                const layout = {
+                    ...plot.data.layout,
+                    autosize: true,
+                    responsive: true,
+                    margin: { l: 60, r: 30, t: 60, b: 60 }
+                };
+                const config = {
+                    responsive: true,
+                    displayModeBar: false
+                };
+                Plotly.newPlot(plot.id, plot.data.data, layout, config);
             });
         }
         
@@ -609,10 +639,34 @@ class SoilOutApp {
             container.appendChild(section);
             
             // Create biplot after DOM element is added
-            Plotly.newPlot(plots.biplot.id, plots.biplot.data.data, plots.biplot.data.layout);
+            const layout = {
+                ...plots.biplot.data.layout,
+                autosize: true,
+                responsive: true,
+                margin: { l: 80, r: 50, t: 100, b: 80 }
+            };
+            const config = {
+                responsive: true,
+                displayModeBar: true,
+                modeBarButtonsToRemove: ['pan2d', 'lasso2d', 'select2d']
+            };
+            Plotly.newPlot(plots.biplot.id, plots.biplot.data.data, layout, config);
         }
         
         document.getElementById('visualizationsSection').style.display = 'block';
+        
+        // Add resize listener to make charts responsive
+        window.addEventListener('resize', this.resizeCharts.bind(this));
+    }
+    
+    resizeCharts() {
+        // Resize all plotly charts when window size changes
+        const plotlyDivs = document.querySelectorAll('[id^="box_"], [id^="hist_"], [id^="scatter_"], [id^="biplot_"]');
+        plotlyDivs.forEach(div => {
+            if (div && div.layout) {
+                Plotly.Plots.resize(div);
+            }
+        });
     }
     
     async exportResults() {

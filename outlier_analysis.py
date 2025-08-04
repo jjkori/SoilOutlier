@@ -291,7 +291,9 @@ class OutlierAnalyzer:
             fig.update_layout(
                 title=f'Distribución de {col}',
                 yaxis_title=col,
-                height=400
+                height=400,
+                autosize=True,
+                margin=dict(l=60, r=30, t=60, b=60)
             )
             box_plots.append({
                 'id': f'box_{col}',
@@ -315,7 +317,9 @@ class OutlierAnalyzer:
                 title=f'Histograma de {col}',
                 xaxis_title=col,
                 yaxis_title='Frecuencia',
-                height=400
+                height=400,
+                autosize=True,
+                margin=dict(l=60, r=30, t=60, b=60)
             )
             hist_plots.append({
                 'id': f'hist_{col}',
@@ -342,7 +346,9 @@ class OutlierAnalyzer:
                         title=f'{col1} vs {col2}',
                         xaxis_title=col1,
                         yaxis_title=col2,
-                        height=400
+                        height=400,
+                        autosize=True,
+                        margin=dict(l=60, r=30, t=60, b=60)
                     )
                     scatter_plots.append({
                         'id': f'scatter_{col1}_{col2}',
@@ -472,9 +478,10 @@ class OutlierAnalyzer:
                 xaxis_title=f'Primera Componente Principal ({pca.explained_variance_ratio_[0]:.1%})',
                 yaxis_title=f'Segunda Componente Principal ({pca.explained_variance_ratio_[1]:.1%})',
                 height=600,
-                width=800,
+                autosize=True,
                 showlegend=True,
-                hovermode='closest'
+                hovermode='closest',
+                margin=dict(l=80, r=50, t=100, b=80)
             )
             
             # Add axis lines

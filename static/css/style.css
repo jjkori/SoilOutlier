@@ -305,12 +305,29 @@ body {
     border-radius: 8px;
     padding: 1rem;
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .plot-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
     gap: 1.5rem;
+    width: 100%;
+    max-width: 100%;
+}
+
+/* Ensure plotly charts are responsive */
+.plot-container > div {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Fix specific chart containers */
+.plot-container > div > div {
+    width: 100% !important;
+    max-width: 100% !important;
 }
 
 /* Loading and error states */
@@ -404,6 +421,31 @@ body {
         grid-template-columns: 1fr;
     }
     
+    .plot-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .plot-container {
+        padding: 0.5rem;
+        margin-bottom: 1rem;
+    }
+}
+
+@media (max-width: 1200px) {
+    .plot-grid {
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
+}
+
+@media (max-width: 992px) {
+    .plot-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 576px) {
     .plot-grid {
         grid-template-columns: 1fr;
     }
