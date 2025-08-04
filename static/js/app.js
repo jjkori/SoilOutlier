@@ -343,13 +343,17 @@ class SoilOutApp {
     displayAnalysisResults() {
         if (!this.analysisResults) return;
         
-        // Update data with results
-        this.data = this.analysisResults.processed_data.map(row => 
-            this.columns.map(col => row[col] || '')
+        // Update data with results - ensure we maintain the correct structure
+        const processedData = this.analysisResults.processed_data;
+        const newColumns = this.analysisResults.columns;
+        
+        // Update data with correct column mapping
+        this.data = processedData.map(row => 
+            newColumns.map(col => row[col] !== undefined ? row[col] : '')
         );
         
         // Update columns with new outlier columns
-        this.columns = this.analysisResults.columns;
+        this.columns = newColumns;
         this.renderTable();
         
         // Show analysis summary
