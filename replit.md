@@ -2,6 +2,14 @@
 
 SoilOut is a web-based application for detecting outliers in soil analysis data. The application provides an Excel-like interface where users can upload CSV or Excel files containing soil sample data, select specific columns for analysis, and identify statistical outliers using multiple detection methods. The system is designed specifically for soil scientists and researchers who need to identify anomalous measurements in datasets containing variables like organic carbon, bulk density, gravel percentage, and carbon stock.
 
+## Recent Changes (August 2025)
+- ✓ Fixed visualization layout issues - charts now display properly without being cut off
+- ✓ Resolved file upload functionality - CSV and Excel files now load correctly
+- ✓ Fixed NaN value handling in JSON responses from backend
+- ✓ Improved responsive design for better mobile and desktop experience
+- ✓ Enhanced error handling and debugging capabilities
+- ✓ Cleaned interface - removed sample data for cleaner user experience
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
