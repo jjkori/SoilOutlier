@@ -118,7 +118,10 @@ class SoilOutApp {
                 throw new Error(error.error || 'Error al cargar archivo');
             }
             
-            const result = await response.json();
+            const responseText = await response.text();
+            console.log('Raw response:', responseText);
+            
+            const result = JSON.parse(responseText);
             console.log('Upload successful:', result);
             
             this.loadData(result);

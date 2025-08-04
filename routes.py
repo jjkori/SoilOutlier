@@ -39,11 +39,14 @@ def upload_file():
                 else:
                     df = pd.read_excel(filepath)
                 
+                # Replace NaN values with None (which becomes null in JSON)
+                df_clean = df.fillna('')
+                
                 # Convert DataFrame to JSON format for frontend
                 data = {
-                    'columns': df.columns.tolist(),
-                    'data': df.values.tolist(),
-                    'shape': df.shape
+                    'columns': df_clean.columns.tolist(),
+                    'data': df_clean.values.tolist(),
+                    'shape': df_clean.shape
                 }
                 
                 # Clean up uploaded file
